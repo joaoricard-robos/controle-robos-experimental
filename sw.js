@@ -1,4 +1,4 @@
-const CACHE_NAME = "robos-emergencia-zip-20261202-v1";
+const CACHE_NAME = "robos-emergencia-zip-20261202-v3-readonly-calc";
 const APP_SCOPE = new URL("./", self.registration.scope).pathname;
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 self.addEventListener("install", (event) => {

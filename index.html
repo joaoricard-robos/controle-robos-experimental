@@ -410,6 +410,17 @@
     #daily-report-content{overflow-x:auto}.daily-table{width:100%;border-collapse:collapse;margin:10px 0 16px;font-size:.9rem}.daily-table th,.daily-table td{border:1px solid var(--border);padding:8px;text-align:left;vertical-align:top}.daily-table th{background:var(--panel-2);color:var(--text)}.daily-table .total-row{font-weight:700;background:rgba(56,189,248,.12)}.daily-group-title{margin:14px 0 4px;font-size:1rem}
     @media(max-width:640px){.daily-table{min-width:680px}}
     @media print{body{background:#fff!important;color:#111!important;padding:0!important}body *{visibility:hidden!important}body #tab-daily,body #tab-daily *{visibility:visible!important}body #tab-daily{display:block!important;position:absolute;inset:0;width:100%;padding:0;margin:0}body #daily-report-card{background:#fff!important;border:0;color:#111!important;max-width:none}body #daily-report-card *{color:#111!important}body #daily-report-card .daily-actions,body #daily-report-card .muted:last-child,body #daily-filters,body #daily-report-status{display:none!important}body #daily-report-content{overflow:visible!important}body .daily-table{min-width:0!important;page-break-inside:auto}body .daily-table tr{page-break-inside:avoid}body .daily-table th,body .daily-table td{border-color:#777!important}}
+
+    #calculator-dialog { margin:auto; width:min(360px,calc(100vw - 32px)); max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); overflow:auto; border:1px solid var(--border); border-radius:16px; padding:16px; background:var(--panel); color:var(--text); box-shadow:0 16px 48px #0008; }
+    #calculator-dialog::backdrop { background:rgba(0,0,0,.65); }
+    .calc-header { display:flex;align-items:center;justify-content:space-between;gap:8px; }
+    .calc-header h2 { margin:0;font-size:1.15rem; }
+    .calc-display { display:block; width:100%; min-height:54px; margin:12px 0 4px; padding:10px; background:var(--panel-2); color:var(--text); border:1px solid var(--border); border-radius:8px; font-size:1.35rem; text-align:right; overflow-wrap:anywhere; }
+    .calc-result { min-height:24px; text-align:right; color:var(--text); }
+    .calc-keys { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:12px 0; }
+    .calc-keys button { min-height:48px; padding:8px; font-size:1.15rem; }
+    .calc-actions { display:grid;gap:8px; }
+    .calc-actions button { min-height:44px; }
   </style>
   <meta name="theme-color" content="#123b5d" />
   <link rel="manifest" href="./manifest.webmanifest" />
@@ -417,9 +428,6 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
 </head>
 <body>
-  <div role="status" aria-live="polite" style="margin:10px auto;max-width:1100px;padding:12px 14px;border:2px solid #b45309;border-radius:10px;background:#fff7ed;color:#7c2d12;font-weight:700;line-height:1.45;">
-    VERSÃO EXPERIMENTAL — teste somente com dados fictícios. A Soma manual é dividida automaticamente entre as posições (posição 1 recebe uma peça a mais se o total for ímpar); ela não identifica a produção real de cada lado. Use ciclos por posição para registrar lados específicos. A instalação e a migração de dados não foram confirmadas.
-  </div>
   <header>
     <div class="header-top">
       <h1>Controle Manual de Produção — Robôs de Solda</h1>
@@ -431,6 +439,21 @@
     Verificando acesso exclusivo aos dados locais. Não feche nem atualize esta página durante a verificação.
   </div>
 
+
+  <dialog id="calculator-dialog" aria-labelledby="calculator-title">
+    <div class="calc-header"><h2 id="calculator-title">Calculadora</h2><button type="button" class="btn-secondary" onclick="closeCalculator()" aria-label="Fechar calculadora">Fechar</button></div>
+    <output id="calc-expression" class="calc-display" aria-label="Operação">0</output>
+    <div id="calc-result" class="calc-result" role="status" aria-live="polite"></div>
+    <div class="calc-keys">
+      <button type="button" class="btn-secondary" onclick="calcClear()">C</button><button type="button" class="btn-secondary" onclick="calcBack()" aria-label="Apagar último">⌫</button><button type="button" class="btn-secondary" onclick="calcKey('÷')">÷</button><button type="button" class="btn-secondary" onclick="calcKey('×')">×</button>
+      <button type="button" class="btn-secondary" onclick="calcKey('7')">7</button><button type="button" class="btn-secondary" onclick="calcKey('8')">8</button><button type="button" class="btn-secondary" onclick="calcKey('9')">9</button><button type="button" class="btn-secondary" onclick="calcKey('−')">−</button>
+      <button type="button" class="btn-secondary" onclick="calcKey('4')">4</button><button type="button" class="btn-secondary" onclick="calcKey('5')">5</button><button type="button" class="btn-secondary" onclick="calcKey('6')">6</button><button type="button" class="btn-secondary" onclick="calcKey('+')">+</button>
+      <button type="button" class="btn-secondary" onclick="calcKey('1')">1</button><button type="button" class="btn-secondary" onclick="calcKey('2')">2</button><button type="button" class="btn-secondary" onclick="calcKey('3')">3</button><button type="button" class="btn-primary" onclick="calcEvaluate()">=</button>
+      <button type="button" class="btn-secondary" onclick="calcKey('0')" style="grid-column:span 2;">0</button><button type="button" class="btn-secondary" onclick="calcKey('00')">00</button>
+    </div>
+    <div class="muted" style="font-size:.8rem;margin-bottom:10px;">O total de peças deve ser inteiro e não negativo. Nenhum lançamento é salvo aqui.</div>
+    <div class="calc-actions"><button type="button" class="btn-primary" onclick="calcApply('add')">Somar resultado ao total</button><button type="button" class="btn-secondary" onclick="calcApply('replace')">Usar resultado como total</button></div>
+  </dialog>
   <main>
     <div id="global-alerts"></div>
 
@@ -491,15 +514,8 @@
             <label class="stat-label" for="input-manual-total">Soma das peças dos dois lados — toque para editar</label>
             <input id="input-manual-total" type="text" inputmode="numeric" placeholder="0" aria-label="Soma das peças dos dois lados" oninput="handleRegisterInlineTotalInput();" />
             <div class="muted" style="font-size:.78rem;margin-top:4px;">Ao editar, vira total manual e é dividido entre as posições.</div>
-            <div style="margin-top:10px;padding-top:10px;border-top:1px solid #d8e0e8;">
-              <label for="inline-sum-expression" style="font-size:.9rem;">Mini calculadora — some parcelas inteiras</label>
-              <div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin-top:5px;">
-                <input id="inline-sum-expression" type="text" inputmode="text" autocomplete="off" placeholder="Ex.: 12 + 8 + 3" aria-describedby="inline-sum-help inline-sum-status" style="flex:1 1 150px;min-width:0;" />
-                <button type="button" class="btn-primary" id="inline-sum-apply" onclick="applyInlineSumToTotal()" style="flex:0 0 auto;">Usar resultado</button>
-              </div>
-              <div id="inline-sum-help" class="muted" style="font-size:.78rem;margin-top:4px;">Aceita apenas inteiros não negativos; cada parcela e o resultado precisam ser inteiros seguros. O resultado preenche Soma, sem salvar lançamento.</div>
-              <div id="inline-sum-status" role="status" aria-live="polite" class="muted" style="font-size:.82rem;margin-top:4px;"></div>
-            </div>
+            <button type="button" class="btn-primary" id="open-calculator" onclick="openCalculator()" style="margin-top:10px;">Abrir calculadora</button>
+            <div id="calculator-applied" role="status" aria-live="polite" class="muted" style="font-size:.82rem;margin-top:4px;"></div>
           </div>
           <div id="reg-live-details" style="display:contents;"></div>
         </div>
@@ -713,6 +729,12 @@
     let storageLeaseHeld = false;
     let storageLeaseFailure = null;
     let storageOperationCount = 0;
+    let storageReadOnlyView = false;
+    let storageDataUnavailable = false;
+
+    function isMutationBlocked() {
+      return !storageLeaseHeld || storageReadOnlyView || storageReadLocked;
+    }
 
     function assertStorageLease(operation) {
       if (!storageLeaseHeld) {
@@ -754,11 +776,12 @@
             if (!settled) finish(false, why);
             else {
               storageLeaseFailure = why;
-              storageReadLocked = true;
+              storageLeaseHeld = false;
+              storageReadOnlyView = true;
+              storageReadLocked = false;
               storageLockReason = why;
               lastSaveError = why;
-              setWriterLeaseStatus("blocked", why);
-              renderAll();
+              refreshReadOnlyView();
             }
           });
         } catch (err) {
@@ -786,7 +809,7 @@
       }
     }
 
-    window.__writerLockState = () => ({ held: storageLeaseHeld, failure: storageLeaseFailure, readLocked: storageReadLocked, storageOperations: storageOperationCount });
+    window.__writerLockState = () => ({ held: storageLeaseHeld, failure: storageLeaseFailure, readLocked: storageReadLocked, readOnly: storageReadOnlyView, dataUnavailable: storageDataUnavailable, storageOperations: storageOperationCount });
 
     const DEFAULT_ROBOTS = [
       {
@@ -1579,6 +1602,62 @@
       }
     }
 
+    // A non-writer may view an existing state only when the durable restore guard
+    // is absent both before and after the payload read. This path never creates,
+    // repairs, normalizes, or writes localStorage.
+    function readExistingStateForView() {
+      try {
+        const guardBefore = window.localStorage.getItem(RESTORE_GUARD_KEY);
+        if (guardBefore !== null) return { ok: false, reason: "Dados indisponíveis: há uma guarda de recuperação ativa ou suspeita. Nenhum dado será exibido nesta aba." };
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        const guardAfter = window.localStorage.getItem(RESTORE_GUARD_KEY);
+        if (guardAfter !== null || guardBefore !== guardAfter) return { ok: false, reason: "Dados indisponíveis: a guarda de recuperação mudou durante a leitura. Nenhum dado será exibido nesta aba." };
+        if (raw === null) return { ok: false, reason: "Dados indisponíveis: ainda não existe um estado local salvo para visualizar." };
+        let parsed;
+        try { parsed = JSON.parse(raw); }
+        catch (err) { return { ok: false, reason: "Dados indisponíveis: o estado local não contém JSON válido." }; }
+        const strictCheck = validateStrictStateObject(parsed);
+        if (!strictCheck.ok) return { ok: false, reason: "Dados indisponíveis: o estado local falhou na validação estrita existente." };
+        const comparable = cloneDeep(parsed);
+        for (const key of ["legacyEntries", "conflictedEntries"]) {
+          if (!Object.prototype.hasOwnProperty.call(comparable, key)) comparable[key] = [];
+        }
+        if (!backupValuesEqual(comparable, strictCheck.state)) return { ok: false, reason: "Dados indisponíveis: a validação exigiria normalizar ou descartar informações." };
+        // Recheck the durable guard after parsing/validation and immediately before exposing this snapshot.
+        // A present guard or a failed read is uncertainty, never evidence that it is absent.
+        const guardImmediatelyBeforeExpose = window.localStorage.getItem(RESTORE_GUARD_KEY);
+        if (guardImmediatelyBeforeExpose !== null || guardImmediatelyBeforeExpose !== guardBefore) return { ok: false, reason: "Dados indisponíveis: a guarda de recuperação está presente ou mudou durante a validação. Nenhum dado será exibido nesta aba." };
+        return { ok: true, state: strictCheck.state };
+      } catch (err) {
+        return { ok: false, reason: "Dados indisponíveis: falha ao conferir a guarda ou ler o armazenamento local (" + (err && err.message ? err.message : String(err)) + ")." };
+      }
+    }
+
+    function refreshReadOnlyView() {
+      const result = readExistingStateForView();
+      storageReadOnlyView = true;
+      if (!result.ok) {
+        storageDataUnavailable = true;
+        appState = null;
+        lastSaveError = result.reason;
+        setWriterLeaseStatus("blocked", result.reason + " Feche a instância editora, se houver, e recarregue esta página para tentar novamente.");
+      } else {
+        storageDataUnavailable = false;
+        storageReadLocked = false;
+        storageLockReason = null;
+        restoreGuardStateUncertain = false;
+        appState = result.state;
+        lastSaveError = null;
+        setWriterLeaseStatus("readonly", "Modo somente visualização. Navegação, filtros e relatórios estão disponíveis; alterações e gravações estão bloqueadas. Depois de fechar a instância editora, recarregue esta página para editar.");
+      }
+      renderAll();
+    }
+
+    window.addEventListener("storage", (event) => {
+      if (!storageReadOnlyView || (event.key !== null && event.key !== STORAGE_KEY && event.key !== RESTORE_GUARD_KEY)) return;
+      refreshReadOnlyView();
+    });
+
     function normalizeInitialState() {
       storageReadLocked = false;
       storageLockReason = null;
@@ -1753,7 +1832,7 @@
     function stateBackupFits(state) { return stateBackupBytes(state) <= MAX_IMPORT_BACKUP_BYTES; }
 
     function commitState(nextState, successMessage = null) {
-      if (!storageLeaseHeld) {
+      if (isMutationBlocked()) {
         lastSaveError = storageLeaseFailure || "Gravação bloqueada: esta aba não possui trava exclusiva. Recarregue após a liberação da outra aba.";
         renderAll(); return false;
       }
@@ -1847,7 +1926,7 @@
     window.__qaStorageKeys = () => ({state:STORAGE_KEY, guard:RESTORE_GUARD_KEY, lock:WRITER_LOCK_NAME});
 
     function restoreBackupSafely(candidateState) {
-      if (!storageLeaseHeld) {
+      if (isMutationBlocked()) {
         const reason = storageLeaseFailure || "Restauração bloqueada: esta aba não possui trava exclusiva. Recarregue após a liberação da outra aba.";
         restoreBlockedReason = reason;
         lastSaveError = reason;
@@ -2226,9 +2305,14 @@
 
     function updateLockControlsUI() {
       if (!storageLeaseHeld) {
-        document.querySelectorAll("button, input, select, textarea").forEach((el) => {
-          if (el.id !== "writer-reload") el.disabled = true;
+        const allowedButtons = new Set(["writer-reload"]);
+        document.querySelectorAll("button").forEach((el) => {
+          const isTab = el.classList.contains("tab-btn");
+          const isDailyReportAction = !!el.closest(".daily-actions");
+          el.disabled = !(isTab || isDailyReportAction || allowedButtons.has(el.id));
         });
+        const allowedFilters = new Set(["filter-date", "filter-hour", "filter-robot", "acc-date-from", "acc-date-to", "daily-date", "daily-robot"]);
+        document.querySelectorAll("input, select, textarea").forEach((el) => { el.disabled = !allowedFilters.has(el.id); });
         return;
       }
       const btnSaveReg = document.getElementById("btn-save-register");
@@ -2244,6 +2328,15 @@
         btnImport.disabled = storageReadLocked && suspiciousGuardRaw !== null;
       }
     }
+
+    document.addEventListener("click", (event) => {
+      if (!storageReadOnlyView) return;
+      const button = event.target.closest("button");
+      if (!button) return;
+      if (button.classList.contains("tab-btn") || button.closest(".daily-actions") || button.id === "writer-reload") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
 
     function switchTab(tabName) {
       document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -2575,30 +2668,96 @@
       updateRegisterLiveSummary();
     }
 
-    function applyInlineSumToTotal() {
-      const expression = document.getElementById("inline-sum-expression").value.trim();
-      const status = document.getElementById("inline-sum-status");
-      const parts = expression.split("+").map((part) => part.trim());
-      if (!expression || parts.some((part) => !/^\d+$/.test(part))) {
-        status.textContent = "Digite parcelas inteiras não negativas separadas por + (ex.: 12 + 8).";
-        return;
-      }
-      let total = 0;
-      for (const part of parts) {
-        const value = Number(part);
-        if (!Number.isSafeInteger(value) || value < 0) {
-          status.textContent = "Parcela inválida: use somente inteiros seguros a partir de zero.";
-          return;
+    let calcExpression = "";
+    let calcJustEvaluated = false;
+    const calcSafeMax = BigInt(Number.MAX_SAFE_INTEGER);
+    function calcRender(message = "") {
+      document.getElementById("calc-expression").textContent = calcExpression || "0";
+      document.getElementById("calc-result").textContent = message;
+    }
+    function openCalculator() {
+      document.getElementById("calculator-applied").textContent = "";
+      calcClear();
+      const dlg = document.getElementById("calculator-dialog");
+      if (!dlg.open) dlg.showModal();
+    }
+    function closeCalculator() { document.getElementById("calculator-dialog").close(); document.getElementById("open-calculator").focus(); }
+    function calcClear() { calcExpression = ""; calcJustEvaluated = false; calcRender(); }
+    function calcBack() { calcExpression = calcExpression.slice(0,-1); calcJustEvaluated = false; calcRender(); }
+    function calcKey(key) {
+      const operator = ["+","−","×","÷"].includes(key);
+      if (calcJustEvaluated) {
+        if (!operator) calcExpression = "";
+        else {
+          const result = calcFraction();
+          if (result[1] !== 1n || result[0] < 0n) { calcRender("Para outra operação, comece uma nova conta."); return; }
+          calcExpression = String(result[0]);
         }
-        total += value;
-        if (!Number.isSafeInteger(total)) {
-          status.textContent = "Soma fora do intervalo de inteiro seguro; nenhum resultado foi aplicado.";
-          return;
+      }
+      calcJustEvaluated = false;
+      if (operator) {
+        if (!calcExpression) return;
+        if (/[+−×÷]$/.test(calcExpression)) calcExpression = calcExpression.slice(0,-1);
+      }
+      if (calcExpression.length + key.length > 120) { calcRender("Operação muito longa."); return; }
+      calcExpression += key; calcRender();
+    }
+    function calcFraction() {
+      if (!/^\d+(?:[+−×÷]\d+)*$/.test(calcExpression)) throw Error("Complete a operação antes de continuar.");
+      const tokens = calcExpression.match(/\d+|[+−×÷]/g);
+      const gcd = (a,b) => { a=a<0n?-a:a; while(b){ const t=a%b;a=b;b=t; } return a||1n; };
+      const normalize = (n,d) => { if(d===0n) throw Error("Não é possível dividir por zero."); if(d<0n){n=-n;d=-d;} const g=gcd(n,d); n/=g;d/=g; if ((n<0n?-n:n)>calcSafeMax || d>calcSafeMax) throw Error("Resultado fora do limite permitido."); return [n,d]; };
+      let terms=[], ops=[], n=BigInt(tokens[0]), d=1n;
+      if(n>calcSafeMax) throw Error("Número fora do limite permitido.");
+      for(let i=1;i<tokens.length;i+=2){ const op=tokens[i], v=BigInt(tokens[i+1]); if(v>calcSafeMax) throw Error("Número fora do limite permitido.");
+        if(op==="×") [n,d]=normalize(n*v,d); else if(op==="÷") [n,d]=normalize(n,d*v); else { terms.push([n,d]); ops.push(op); n=v; d=1n; }
+      }
+      terms.push([n,d]); let [num,den]=terms[0];
+      for(let i=0;i<ops.length;i++){const [nn,dd]=terms[i+1]; [num,den]=normalize(num*dd+(ops[i]==="+"?nn*den:-nn*den),den*dd);}
+      return [num,den];
+    }
+    function calcEvaluate() {
+      try { const [n,d]=calcFraction(); const shown=d===1n?String(n):`${n}/${d}`; calcRender(`Resultado: ${shown}`); calcJustEvaluated=true; return [n,d]; }
+      catch(e){ calcRender(e.message); return null; }
+    }
+    function calcApply(action) {
+      const result=calcEvaluate(); if(!result) return;
+      const [n,d]=result;
+      if(d!==1n || n<0n || n>calcSafeMax){calcRender("Para peças, o resultado precisa ser inteiro, não negativo e dentro do limite.");return;}
+      if(action!=="add" && action!=="replace"){calcRender("Ação da calculadora inválida.");return;}
+      const total=document.getElementById("input-manual-total");
+      const mode=document.getElementById("reg-entry-mode");
+      const isCyclesMode=mode.value!=="manual-total";
+      let currentTotal=0n;
+      if(action==="add"){
+        if(isCyclesMode){
+          // The visible total is derived; never treat its raw field value as authoritative.
+          const robot=getSelectedRobot();
+          const raw1=document.getElementById("input-cycles1")?.value?.trim() ?? "";
+          const raw2=document.getElementById("input-cycles2")?.value?.trim() ?? "";
+          const c1=raw1===""?{ok:true,value:0}:parseNonNegativeInt(raw1);
+          const c2=raw2===""?{ok:true,value:0}:parseNonNegativeInt(raw2);
+          if(!robot || !c1.ok || !c2.ok){calcRender(!c1.ok?c1.error:!c2.ok?c2.error:"Não foi possível calcular a produção atual por ciclos.");return;}
+          try {
+            const metrics=computeEntryMetrics(c1.value,robot.pos1.piecesPerCycle,c2.value,robot.pos2.piecesPerCycle);
+            if(!Number.isSafeInteger(metrics.totalPieces) || metrics.totalPieces<0){calcRender("A produção calculada não é um total inteiro seguro.");return;}
+            currentTotal=BigInt(metrics.totalPieces);
+          } catch(err) {calcRender(err?.message||"Não foi possível calcular o total exato dos ciclos.");return;}
+        } else {
+          const raw=total.value.trim();
+          if(raw!=="" && (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))){calcRender("Corrija o valor atual da Soma antes de adicionar.");return;}
+          currentTotal=raw===""?0n:BigInt(raw);
         }
       }
-      document.getElementById("input-manual-total").value = String(total);
-      handleRegisterInlineTotalInput();
-      status.textContent = `Resultado ${total} preenchido em Soma. Nenhum lançamento foi salvo.`;
+      const combined=(action==="add"?currentTotal:0n)+n;
+      if(combined>calcSafeMax){calcRender("Total acima do limite permitido.");return;}
+      if(isCyclesMode){
+        const operation=action==="add"?"somar ao total exato calculado pelos ciclos":"substituir a produção calculada";
+        if(!confirm(`A calculadora vai ${operation}. O resultado será convertido para total manual e dividido entre as duas posições (posição 1 recebe uma peça a mais quando ímpar); os ciclos por posição deixarão de definir a produção deste lançamento. Continuar?`)) return;
+      }
+      total.value=String(combined); handleRegisterInlineTotalInput();
+      document.getElementById("calculator-applied").textContent=`Total preenchido: ${combined}. Lançamento ainda não salvo.`;
+      closeCalculator();
     }
 
     function handleRegisterInlineTotalInput() {
@@ -2779,7 +2938,7 @@
     function saveRegisterEntry() {
       const fb = document.getElementById("reg-feedback");
       fb.innerHTML = "";
-      if (storageReadLocked) {
+      if (isMutationBlocked()) {
         fb.innerHTML = '<div class="alert alert-err">Gravação bloqueada pelo modo protegido.</div>';
         return;
       }
@@ -2932,7 +3091,7 @@
     }
 
     function confirmOverwriteEntry() {
-      if (!pendingOverwriteRequest || storageReadLocked) return;
+      if (!pendingOverwriteRequest || isMutationBlocked()) return;
       const req = cloneDeep(pendingOverwriteRequest);
       const next = cloneDeep(appState);
       const targetIdx = next.entries.findIndex((e) => e.id === req.existingEntryId);
@@ -3123,14 +3282,14 @@
           btnEdit.type = "button";
           btnEdit.className = "btn-primary btn-sm";
           btnEdit.textContent = "Editar / Corrigir";
-          btnEdit.disabled = storageReadLocked;
+          btnEdit.disabled = isMutationBlocked();
           btnEdit.onclick = () => openEditEntryModal(entry.id);
 
           const btnDel = document.createElement("button");
           btnDel.type = "button";
           btnDel.className = "btn-danger btn-sm";
           btnDel.textContent = "Excluir";
-          btnDel.disabled = storageReadLocked;
+          btnDel.disabled = isMutationBlocked();
           btnDel.onclick = () => deleteEntry(entry.id);
 
           actions.appendChild(btnEdit);
@@ -3176,7 +3335,7 @@
     }
 
     function deleteEntry(entryId) {
-      if (storageReadLocked) return;
+      if (isMutationBlocked()) return;
       const target = appState.entries.find((e) => e.id === entryId);
       if (!target) return;
       const okConfirm = window.confirm(
@@ -3193,7 +3352,7 @@
     }
 
     function openEditEntryModal(entryId) {
-      if (storageReadLocked) return;
+      if (isMutationBlocked()) return;
       const entry = appState.entries.find((e) => e.id === entryId);
       if (!entry) return;
       editingEntryId = entryId;
@@ -3363,7 +3522,7 @@
     }
 
     function saveEditedEntry() {
-      if (!editingEntryId || storageReadLocked) return;
+      if (!editingEntryId || isMutationBlocked()) return;
       const errBox = document.getElementById("edit-entry-error");
       errBox.innerHTML = "";
 
@@ -3550,14 +3709,14 @@
         btnEdit.type = "button";
         btnEdit.className = "btn-primary btn-sm";
         btnEdit.textContent = "Editar";
-        btnEdit.disabled = storageReadLocked;
+        btnEdit.disabled = isMutationBlocked();
         btnEdit.onclick = () => openRobotModal(r.id);
 
         const btnDel = document.createElement("button");
         btnDel.type = "button";
         btnDel.className = "btn-danger btn-sm";
         btnDel.textContent = "Excluir Robô";
-        btnDel.disabled = storageReadLocked;
+        btnDel.disabled = isMutationBlocked();
         btnDel.onclick = () => deleteRobot(r.id);
 
         btns.appendChild(btnEdit);
@@ -3578,7 +3737,7 @@
     }
 
     function openRobotModal(robotId) {
-      if (storageReadLocked) return;
+      if (isMutationBlocked()) return;
       editingRobotId = robotId;
       const existing = robotId ? appState.robots.find((r) => r.id === robotId) : null;
       const modal = document.getElementById("robot-modal");
@@ -3672,7 +3831,7 @@
     }
 
     function saveRobotModal() {
-      if (storageReadLocked) return;
+      if (isMutationBlocked()) return;
       const errEl = document.getElementById("rm-error");
       errEl.innerHTML = "";
 
@@ -3754,7 +3913,7 @@
     }
 
     function deleteRobot(robotId) {
-      if (storageReadLocked) return;
+      if (isMutationBlocked()) return;
       const target = appState.robots.find((r) => r.id === robotId);
       if (!target) return;
       if (hasPendingDraftForRobot(robotId)) {
@@ -4174,7 +4333,7 @@
           btnRem.type = "button";
           btnRem.className = "btn-danger btn-sm";
           btnRem.textContent = "Remover Após Conferência";
-          btnRem.disabled = storageReadLocked;
+          btnRem.disabled = isMutationBlocked();
           btnRem.onclick = () => removeLegacyEntry(idx);
 
           top.appendChild(lbl);
@@ -4197,7 +4356,7 @@
     }
 
     function removeLegacyEntry(index) {
-      if (storageReadLocked) return;
+      if (isMutationBlocked()) return;
       const okConfirm = window.confirm(
         "Confirma remover este registro legado após conferência manual? Recomenda-se ter um backup .json salvo."
       );
@@ -4251,7 +4410,7 @@
             btnMove.type = "button";
             btnMove.className = "btn-primary btn-sm";
             btnMove.textContent = "Mover Data/Hora para Promover";
-            btnMove.disabled = storageReadLocked;
+            btnMove.disabled = isMutationBlocked();
             btnMove.onclick = () => showCollisionMoveForm(idx);
             btns.appendChild(btnMove);
           }
@@ -4260,7 +4419,7 @@
           btnDrop.type = "button";
           btnDrop.className = "btn-danger btn-sm";
           btnDrop.textContent = "Descartar Duplicata";
-          btnDrop.disabled = storageReadLocked;
+          btnDrop.disabled = isMutationBlocked();
           btnDrop.onclick = () => discardConflictedEntry(idx);
 
           btns.appendChild(btnDrop);
@@ -4292,7 +4451,7 @@
     }
 
     function showCollisionMoveForm(idx) {
-      if (storageReadLocked) return;
+      if (isMutationBlocked()) return;
       resolvingCollisionIndex = idx;
       const item = appState.conflictedEntries[idx];
       const area = document.getElementById(`col-move-area-${idx}`);
@@ -4336,7 +4495,7 @@
     }
 
     function promoteConflictedEntry(idx) {
-      if (storageReadLocked) return;
+      if (isMutationBlocked()) return;
       const item = appState.conflictedEntries[idx];
       if (!item) return;
       const newDate = document.getElementById(`col-date-${idx}`).value;
@@ -4389,7 +4548,7 @@
     }
 
     function discardConflictedEntry(idx) {
-      if (storageReadLocked) return;
+      if (isMutationBlocked()) return;
       const item = appState.conflictedEntries[idx];
       if (!item) return;
       const okConfirm = window.confirm(
@@ -4493,6 +4652,13 @@
     function printDailyReport(){document.body.classList.add("print-daily-only");const cleanup=()=>document.body.classList.remove("print-daily-only");window.addEventListener("afterprint",cleanup,{once:true});window.print();setTimeout(cleanup,5000);}
 
     function renderAll() {
+      const main = document.querySelector("main");
+      if (storageDataUnavailable || !appState) {
+        if (main) main.hidden = true;
+        updateLockControlsUI();
+        return;
+      }
+      if (main) main.hidden = false;
       renderGlobalAlerts();
       updateLockControlsUI();
       populateSelectors();
@@ -4501,9 +4667,14 @@
       renderSummaryTab();
       renderRobotsTab();
       renderDailyReport();
+      // Render helpers add fresh controls; disable those too in a non-writer tab.
+      if (!storageLeaseHeld) updateLockControlsUI();
     }
 
     (function init() {
+      // Keep every app control inert until the initial lock decision is complete.
+      const main = document.querySelector("main");
+      if (main) main.inert = true;
       const today = getTodayIso();
       document.getElementById("reg-date").value = today;
       document.getElementById("filter-date").value = today;
@@ -4515,25 +4686,24 @@
 
       acquireStorageLease().then((acquired) => {
         if (!acquired) {
-          storageReadLocked = true;
-          storageLockReason = storageLeaseFailure || "Trava exclusiva indisponível; esta aba não acessou os dados locais.";
-          lastSaveError = storageLockReason;
-          appState = { schemaVersion: BACKUP_SCHEMA_VERSION, robots: [], entries: [], legacyEntries: [], conflictedEntries: [] };
-          setWriterLeaseStatus("blocked", storageLockReason);
-          renderAll();
+          storageReadOnlyView = true;
+          storageLockReason = storageLeaseFailure || "Trava exclusiva indisponível; esta aba não pode editar.";
+          refreshReadOnlyView();
+          if (main) main.inert = false;
           return;
         }
         setWriterLeaseStatus("held", "Esta aba possui a trava exclusiva de edição. Mantenha-a aberta para trabalhar; outras abas ficam bloqueadas até ela ser fechada.");
         appState = normalizeInitialState();
         renderAll();
+        if (main) main.inert = false;
       }).catch((err) => {
         storageLeaseHeld = false;
         storageReadLocked = true;
         storageLockReason = "Falha inesperada na inicialização segura: " + (err && err.message ? err.message : String(err));
         lastSaveError = storageLockReason;
-        appState = { schemaVersion: BACKUP_SCHEMA_VERSION, robots: [], entries: [], legacyEntries: [], conflictedEntries: [] };
-        setWriterLeaseStatus("blocked", storageLockReason);
-        renderAll();
+        storageReadOnlyView = true;
+        refreshReadOnlyView();
+        if (main) main.inert = false;
       });
     })();
   </script>
